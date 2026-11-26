@@ -63,7 +63,7 @@ $env:SPRING_MAIN_WEB_APPLICATION_TYPE = 'none'
 mvn -f backend/pom.xml '-Dspring-boot.run.main-class=com.rag.academic.eval.GeminiBenchmarkApplication' spring-boot:run
 ```
 
-The runner does not require PostgreSQL and writes the results to [`docs/gemini-model-comparison.md`](docs/gemini-model-comparison.md). Review the responses, fill in the manual quality scores, and record the final selection there. The report includes observed quota/rate-limit errors; project quota limits must be checked in Google AI Studio or Google Cloud.
+The runner does not require PostgreSQL and writes the results to [`docs/gemini-model-comparison.md`](docs/gemini-model-comparison.md). It records response quality inputs, latency, token use, valid JSON, and observed quota/rate-limit errors. The chosen chat default is `gemini-3.1-flash-lite`; exact project quota limits must be checked in Google AI Studio or Google Cloud.
 
 ### Backend
 Yêu cầu JDK 21 và Docker (cho Testcontainers):
@@ -72,6 +72,27 @@ cd backend
 ./mvnw -B verify
 ./mvnw spring-boot:run
 ```
+
+### RAG API
+
+Sau khi tạo course và chạy backend với PostgreSQL/pgvector, tải tài liệu `PRIMARY` hoặc `SECONDARY`; ingest đồng bộ sẽ parse PDF/PPTX, chia chunk, gọi Gemini Embedding rồi lưu vector:
+
+```bash
+curl -X POST "http://localhost:8080/api/v1/courses/$COURSE_ID/documents?role=PRIMARY" \
+  -F "title=Lecture 1" -F "file=@lecture-1.pdf"
+```
+
+Các endpoint RAG:
+
+- `POST /api/v1/courses/{courseId}/qa` với `{"question":"..."}`: trả lời Việt–Anh dựa trên PRIMARY, có citation; SECONDARY chỉ bổ sung và không thay PRIMARY.
+- `POST /api/v1/courses/{courseId}/quiz` với `{"count":5}`: sinh câu hỏi trắc nghiệm chỉ từ PRIMARY.
+- `POST /api/v1/courses/{courseId}/alignment`: tìm các đoạn sách SECONDARY khớp với từng đoạn PRIMARY.
+- `POST /api/v1/courses/{courseId}/discrepancies/detect`: phân tích các cặp nội dung PRIMARY/SECONDARY để phát hiện sai lệch.
+- `POST /api/v1/courses/{courseId}/evaluation/retrieval?topK=6`: đo Recall@K và MRR cho tập gold trong `backend/src/main/resources/eval/gold-eval-cases.json`.
+
+Chỉ nhận PDF có text và PPTX. PDF scan cần OCR trước; ingest hiện chạy đồng bộ và giới hạn upload mặc định 25 MB. Cấu hình chunk/retrieval và giới hạn phân tích discrepancy/alignment nằm dưới `rag` trong `application.yml`.
+
+Gold dataset hiện để rỗng để tránh tạo nhãn chuẩn giả. Thêm từng case với `id`, `question`, `expectedPrimarySections`, `expectedSecondarySections` và `expectsDiscrepancy`; section mong đợi cần khớp/bao hàm với section path được trích xuất từ tài liệu đã ingest. Endpoint hiện chỉ tính retrieval Recall@K/MRR; chưa chấm `expectsDiscrepancy` hoặc độ faithfulness của câu trả lời.
 
 ### Frontend
 Yêu cầu Node.js 20+:

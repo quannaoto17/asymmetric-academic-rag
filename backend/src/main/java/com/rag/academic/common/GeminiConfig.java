@@ -24,8 +24,9 @@ public class GeminiConfig {
             @Value("${gemini.embedding.timeout}") Duration timeout,
             @Value("${gemini.embedding.max-retries}") int maxRetries,
             @Value("${gemini.embedding.log-requests}") boolean logRequests,
-            @Value("${gemini.embedding.log-responses}") boolean logResponses) {
-        return GoogleAiEmbeddingModel.builder()
+            @Value("${gemini.embedding.log-responses}") boolean logResponses,
+            @Value("${gemini.embedding.rate-limit-items-per-minute}") int rateLimitItemsPerMinute) {
+        EmbeddingModel delegate = GoogleAiEmbeddingModel.builder()
                 .apiKey(apiKey)
                 .modelName(modelName)
                 .outputDimensionality(dimensions)
@@ -35,6 +36,7 @@ public class GeminiConfig {
                 .logRequests(logRequests)
                 .logResponses(logResponses)
                 .build();
+        return new RateLimitedEmbeddingModel(delegate, rateLimitItemsPerMinute);
     }
 
     @Bean("queryEmbeddingModel")
@@ -45,8 +47,9 @@ public class GeminiConfig {
             @Value("${gemini.embedding.timeout}") Duration timeout,
             @Value("${gemini.embedding.max-retries}") int maxRetries,
             @Value("${gemini.embedding.log-requests}") boolean logRequests,
-            @Value("${gemini.embedding.log-responses}") boolean logResponses) {
-        return GoogleAiEmbeddingModel.builder()
+            @Value("${gemini.embedding.log-responses}") boolean logResponses,
+            @Value("${gemini.embedding.rate-limit-items-per-minute}") int rateLimitItemsPerMinute) {
+        EmbeddingModel delegate = GoogleAiEmbeddingModel.builder()
                 .apiKey(apiKey)
                 .modelName(modelName)
                 .outputDimensionality(dimensions)
@@ -56,6 +59,7 @@ public class GeminiConfig {
                 .logRequests(logRequests)
                 .logResponses(logResponses)
                 .build();
+        return new RateLimitedEmbeddingModel(delegate, rateLimitItemsPerMinute);
     }
 
     @Bean

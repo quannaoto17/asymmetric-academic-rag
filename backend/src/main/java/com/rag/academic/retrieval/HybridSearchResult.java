@@ -7,6 +7,8 @@ import java.util.UUID;
 public record HybridSearchResult(
         UUID chunkId,
         UUID documentId,
+        String documentTitle,
+        String fileName,
         DocumentRole role,
         String sectionPath,
         Integer pageNumber,
