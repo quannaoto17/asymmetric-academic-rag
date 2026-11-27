@@ -60,7 +60,7 @@ $env:GEMINI_API_KEY = (Select-String -Path .env -Pattern '^GEMINI_API_KEY=(.+)$'
 $env:GEMINI_COMPARISON_ENABLED = 'true'
 $env:GEMINI_COMPARISON_MODELS = 'gemini-3.1-flash-lite,gemini-3.5-flash-lite'
 $env:SPRING_MAIN_WEB_APPLICATION_TYPE = 'none'
-mvn -f backend/pom.xml '-Dspring-boot.run.main-class=com.rag.academic.eval.GeminiBenchmarkApplication' spring-boot:run
+mvn -f backend/pom.xml '-Dspring-boot.run.main-class=com.rag.benchmark.GeminiBenchmarkApplication' spring-boot:run
 ```
 
 The runner does not require PostgreSQL and writes the results to [`docs/gemini-model-comparison.md`](docs/gemini-model-comparison.md). It records response quality inputs, latency, token use, valid JSON, and observed quota/rate-limit errors. The chosen chat default is `gemini-3.1-flash-lite`; exact project quota limits must be checked in Google AI Studio or Google Cloud.

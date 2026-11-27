@@ -20,6 +20,7 @@ Spring Boot backend for an asymmetric academic RAG system. `PRIMARY` material (l
 ## Backend architecture and current decisions
 
 - Spring Boot services/controllers use constructor injection; DTOs are Java records where practical.
+- `AcademicRagApplication` explicitly scans the JPA entity packages (`Course`, `Document`) and repository package (`CourseRepository`) using `@EntityScan` and `@EnableJpaRepositories`; preserve these when moving the application entry point or domain packages.
 - LangChain4j version is `1.23.0-beta33` because that is the aligned version published for the starter, Gemini, and pgvector artifacts used by this project. The chat model is configurable and defaults to `gemini-3.1-flash-lite`.
 - Gemini chat and embeddings are declared in `common/GeminiConfig.java`. The document embedding task is `RETRIEVAL_DOCUMENT`; query embeddings use `RETRIEVAL_QUERY`.
 - Both embedding models are wrapped by `common/RateLimitedEmbeddingModel.java`. `GEMINI_EMBEDDING_RATE_LIMIT_ITEMS_PER_MINUTE` defaults to 60 and charges a permit per input item, so `embedAll` batches are paced according to their number of segments. The limiter is process-local (shared between document and query embedding beans in one JVM); multiple replicas need a distributed limiter to enforce a project-wide quota. It paces requests but does not queue/persist ingestion jobs.
@@ -36,7 +37,7 @@ Spring Boot backend for an asymmetric academic RAG system. `PRIMARY` material (l
 - All current routes are listed below. No controller has authentication/authorization configured yet; do not assume these routes are protected.
 - Retrieval evaluation uses `GoldEvalService` and classpath `eval/gold-eval-cases.json`; the repository ships an empty array until real course-specific gold labels are curated. The endpoint returns PRIMARY/SECONDARY Recall@K and MRR.
 - OCR is not implemented: scanned PDFs with no extractable text fail with a clear message. Original files are not stored; extracted content and embeddings are stored in `document_chunks`.
-- Gemini benchmark has its own lightweight `GeminiBenchmarkApplication` that excludes the production database; keep the production main class explicit in `spring-boot-maven-plugin`.
+- Gemini benchmark entry point is `com.rag.benchmark.GeminiBenchmarkApplication`, deliberately outside `com.rag.academic` component-scan root. It excludes the production database; keep the production main class explicit in `spring-boot-maven-plugin` and keep this benchmark app outside the main scan root so its JPA/Flyway exclusions cannot affect backend startup.
 - `@AiService` is already used successfully for a record-returning Gemini integration test. Keep provider calls behind services and avoid logging API keys or document contents by default.
 
 ## Current implementation status (2026-11-25)
@@ -83,10 +84,22 @@ There are no current document-delete/re-ingest endpoints, general-purpose raw se
 
 - Prerequisites: JDK 21, Maven (or `./mvnw` if wrapper is present), Docker Compose, and a Gemini API key in the repository-root `.env` file. Never paste or print the key in logs/chat.
 - Start PostgreSQL/pgvector only: `docker compose up -d postgres`; check logs with `docker compose logs -f postgres`; stop it with `docker compose stop postgres`.
-- Run backend from repo root: PowerShell `$env:GEMINI_API_KEY = (Select-String -Path .env -Pattern '^GEMINI_API_KEY=(.+)$').Matches.Groups[1].Value; mvn -f backend/pom.xml spring-boot:run`. Alternatively set the variables from `.env` in the shell/IDE run configuration; Spring does not load the root `.env` automatically. Configure database using `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`. Flyway migrations run at startup.
-- Run backend with Docker Compose (starts database, backend, frontend): `docker compose up --build -d`; follow backend logs: `docker compose logs -f backend`; stop services: `docker compose down` (keeps the named database volume; use `docker compose down -v` only when intentionally deleting local DB data).
+- **PowerShell, backend** (run from repo root; PostgreSQL must be up):
+  ```powershell
+  $env:GEMINI_API_KEY = (Select-String -Path .env -Pattern '^GEMINI_API_KEY=(.+)$').Matches.Groups[1].Value
+  mvn -f backend/pom.xml spring-boot:run
+  ```
+  Spring does not load the root `.env` automatically. Set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD` in the shell if they differ from the defaults. Flyway migrations run at startup.
+- **PowerShell, frontend** (open a second terminal at repo root; run `npm ci` once if dependencies are not installed):
+  ```powershell
+  Set-Location frontend
+  npm run dev
+  ```
+  Open `http://localhost:3000`; the API test console is at `http://localhost:3000/api-test`. Configure `NEXT_PUBLIC_API_BASE_URL` before `npm run dev` if the backend is not at `http://localhost:8080`.
+- **Start full stack with Docker Compose:** `docker compose up --build -d`; follow logs with `docker compose logs -f backend frontend`; stop with `docker compose down` (keeps the named database volume; use `docker compose down -v` only when intentionally deleting local DB data).
 - Compile/package backend without executing tests: `mvn -f backend/pom.xml -DskipTests package`.
 - API base URL defaults to `http://localhost:8080`; Swagger UI: `http://localhost:8080/swagger-ui.html`; OpenAPI JSON: `http://localhost:8080/v3/api-docs`.
+- The `/api-test` page is a browser-based manual API console for health, course list/create, document list/upload, QA, quiz, alignment, discrepancy detection, and retrieval evaluation. It displays HTTP status, elapsed time, and response JSON; a selected/created course UUID is saved in localStorage.
 - Minimal PowerShell API smoke flow (run after PostgreSQL and backend are ready):
   ```powershell
   $base = 'http://localhost:8080'
@@ -99,7 +112,7 @@ There are no current document-delete/re-ingest endpoints, general-purpose raw se
   Course response field `id` is the UUID used by later routes. Course listing: `GET /api/v1/courses`. Document upload requires a real text-based PDF/PPTX and calls Gemini embeddings; example with curl: `curl.exe -X POST "http://localhost:8080/api/v1/courses/$COURSE_ID/documents?role=PRIMARY" -F "title=Lecture 1" -F "file=@lecture-1.pdf"`. PowerShell alternative: `Invoke-RestMethod -Method Post -Uri "$base/api/v1/courses/$courseId/documents?role=PRIMARY" -Form @{ title='Lecture 1'; file=Get-Item '.\lecture-1.pdf' }` (PowerShell 7+).
 - After uploading at least one PRIMARY document, QA example: `Invoke-RestMethod -Method Post -Uri "$base/api/v1/courses/$courseId/qa" -ContentType 'application/json' -Body (@{ question = 'Hãy tóm tắt nội dung bài giảng.' } | ConvertTo-Json)`. Other useful routes: `POST /api/v1/courses/{courseId}/quiz` body `{"count":3}`; `POST /api/v1/courses/{courseId}/alignment`; `POST /api/v1/courses/{courseId}/discrepancies/detect`; `POST /api/v1/courses/{courseId}/evaluation/retrieval?topK=6`.
 - These HTTP requests are manual smoke checks, not an automated test suite. Avoid upload/AI routes if validating only the HTTP shell because they require a valid Gemini key, available embedding quota, PostgreSQL data, and can consume quota.
-- Run Gemini benchmark: set `GEMINI_API_KEY`, `GEMINI_COMPARISON_ENABLED=true`, then run `GeminiBenchmarkApplication`; benchmark does not need PostgreSQL.
+- Run Gemini benchmark: set `GEMINI_API_KEY`, `GEMINI_COMPARISON_ENABLED=true`, then run `mvn -f backend/pom.xml '-Dspring-boot.run.main-class=com.rag.benchmark.GeminiBenchmarkApplication' spring-boot:run`; benchmark does not need PostgreSQL.
 - API key can be loaded from local `.env` into the process environment for a command, but never echo its value.
 
 ## Ongoing work log

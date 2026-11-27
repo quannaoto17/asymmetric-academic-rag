@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
-import { BookOpen, FileText, GitCompare, GraduationCap, LayoutDashboard } from "lucide-react";
+import { BookOpen, FileText, GitCompare, GraduationCap, LayoutDashboard, TerminalSquare } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -54,6 +54,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       href: "/",
       icon: LayoutDashboard,
       active: pathname === "/",
+    },
+    {
+      label: "Test API",
+      href: "/api-test",
+      icon: TerminalSquare,
+      active: pathname === "/api-test",
     },
     ...(courseId
       ? [

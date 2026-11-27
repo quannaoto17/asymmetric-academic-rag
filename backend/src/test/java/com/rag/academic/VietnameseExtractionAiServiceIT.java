@@ -1,8 +1,8 @@
 package com.rag.academic;
 
 import com.rag.academic.eval.ExtractedInfo;
-import com.rag.academic.eval.GeminiBenchmarkApplication;
 import com.rag.academic.eval.VietnameseExtractionAiService;
+import com.rag.benchmark.GeminiBenchmarkApplication;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

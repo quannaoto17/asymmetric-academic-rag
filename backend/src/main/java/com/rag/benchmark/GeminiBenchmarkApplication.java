@@ -1,4 +1,4 @@
-package com.rag.academic.eval;
+package com.rag.benchmark;
 
 import com.rag.academic.common.GeminiConfig;
 import org.springframework.boot.SpringApplication;
@@ -8,7 +8,7 @@ import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfigurat
 import org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration;
 import org.springframework.context.annotation.Import;
 
-/** Lightweight entry point for Gemini integration tests and model comparisons; it does not start PostgreSQL. */
+/** Lightweight Gemini benchmark entry point that does not start PostgreSQL. */
 @SpringBootApplication(
         scanBasePackages = "com.rag.academic.eval",
         exclude = {DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class, FlywayAutoConfiguration.class})
