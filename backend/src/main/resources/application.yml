@@ -2,6 +2,8 @@ server:
   port: 8080
 
 spring:
+  config:
+    import: optional:file:../.env[.properties]
   application:
     name: academic-rag-backend
   threads:
@@ -18,6 +20,10 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: ${RAG_MAX_FILE_SIZE:25MB}
+      max-request-size: ${RAG_MAX_REQUEST_SIZE:26MB}
 
 springdoc:
   api-docs:
@@ -27,3 +33,32 @@ springdoc:
 
 gemini:
   api-key: ${GEMINI_API_KEY:dummy-key}
+  chat:
+    model-name: ${GEMINI_CHAT_MODEL:gemini-3.1-flash-lite}
+    comparison-models: ${GEMINI_COMPARISON_MODELS:gemini-3.1-flash-lite,gemini-3.5-flash-lite}
+    temperature: ${GEMINI_TEMPERATURE:0.2}
+    timeout: ${GEMINI_TIMEOUT:60s}
+    max-retries: ${GEMINI_MAX_RETRIES:2}
+    log-requests: ${GEMINI_LOG_REQUESTS:false}
+    log-responses: ${GEMINI_LOG_RESPONSES:false}
+  embedding:
+    model-name: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
+    dimensions: ${GEMINI_EMBEDDING_DIMENSIONS:768}
+    timeout: ${GEMINI_EMBEDDING_TIMEOUT:30s}
+    max-retries: ${GEMINI_EMBEDDING_MAX_RETRIES:2}
+    # Conservative process-local cap; counts each text in embedAll as one quota unit.
+    rate-limit-items-per-minute: ${GEMINI_EMBEDDING_RATE_LIMIT_ITEMS_PER_MINUTE:60}
+    log-requests: ${GEMINI_EMBEDDING_LOG_REQUESTS:false}
+    log-responses: ${GEMINI_EMBEDDING_LOG_RESPONSES:false}
+  comparison:
+    enabled: ${GEMINI_COMPARISON_ENABLED:false}
+    output: ${GEMINI_COMPARISON_OUTPUT:../docs/gemini-model-comparison.md}
+
+rag:
+  chunk-size: ${RAG_CHUNK_SIZE:1200}
+  chunk-overlap: ${RAG_CHUNK_OVERLAP:160}
+  retrieval-top-k: ${RAG_RETRIEVAL_TOP_K:6}
+  discrepancy-max-primary-chunks: ${RAG_DISCREPANCY_MAX_PRIMARY_CHUNKS:30}
+  discrepancy-top-k: ${RAG_DISCREPANCY_TOP_K:3}
+  alignment-max-primary-chunks: ${RAG_ALIGNMENT_MAX_PRIMARY_CHUNKS:100}
+  alignment-secondary-top-k: ${RAG_ALIGNMENT_SECONDARY_TOP_K:3}
